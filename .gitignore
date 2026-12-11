@@ -1,0 +1,9 @@
+/node_modules
+.env
+.DS_Store
+
+Archive.zip
+Archive/
+scripts/
+inline-images-backup-*.json
+node_modules.zip
