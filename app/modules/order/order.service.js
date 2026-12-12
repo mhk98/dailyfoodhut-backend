@@ -1106,6 +1106,33 @@ const extractOrderSourceFromNote = (note) => {
   }
 };
 
+const ORDER_SMS_SHOP_URL = "https://dailyfoodhut.com";
+
+// Text the customer gets right after a website / landing page order is placed.
+const buildOrderReceivedSms = (order) => {
+  const name = String(order.customerName || "").trim() || "Customer";
+  const address = String(order.customerAddress || "").trim();
+  const total = Math.round(Number(order.totalBill || 0) * 100) / 100;
+  return [
+    `Thank you ${name}, your order has been received.`,
+    "",
+    `Invoice ID: ${order.orderId}`,
+    `Name: ${name}`,
+    `Address: ${address}`,
+    `Total Amount: ${total} Tk`,
+    "",
+    `Thanks for Order. For more order visit: ${ORDER_SMS_SHOP_URL}`,
+  ].join("\n");
+};
+
+// Fire-and-forget: a failed SMS must never fail the order.
+const sendOrderReceivedSms = (order) => {
+  const phone = String(order.customerPhone || "").replace(/\D/g, "");
+  if (phone.length < 10) return;
+  SmsMarketingService.sendSmsToRecipients([{ phone }], buildOrderReceivedSms(order))
+    .catch((error) => console.error("Order SMS failed:", error.message));
+};
+
 const createOrderInDB = async (payload, options = {}) => {
   if (checkoutKeyFromPayload(payload)) {
     const replay = await getIncompleteOrderFromPayload(payload);
@@ -1179,6 +1206,7 @@ const createOrderInDB = async (payload, options = {}) => {
       data: { orderId: order.Id, invoiceId: order.orderId },
     },
   ).catch((error) => console.error("Order notification failed:", error.message));
+  sendOrderReceivedSms(order);
   return toPublicOrder(order);
 };
 

@@ -20,13 +20,23 @@ const getRecipients = async (filter) => {
     where,
     paranoid: true,
   });
-  const seen = new Set();
-  return rows.reduce((acc, r) => {
-    const phone = r.customerPhone?.trim();
-    if (phone && !seen.has(phone)) { seen.add(phone); acc.push({ phone, name: r.customerName }); }
-    return acc;
-  }, []);
+  return uniqueRecipients(rows.map((r) => ({ phone: r.customerPhone, name: r.customerName })));
 };
+
+// One SMS per real number: "01XXXXXXXXX", "+8801XXXXXXXXX" and "8801XXXXXXXXX" are the same phone.
+const uniqueRecipients = (list) => {
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const phone = normalizePhone(String(item?.phone || "").trim());
+    if (!phone || seen.has(phone)) continue;
+    seen.add(phone);
+    out.push({ phone, name: item.name || "" });
+  }
+  return out;
+};
+
+const isValidBdPhone = (phone) => /^8801\d{9}$/.test(phone);
 
 const getSmsGatewaySettings = async () => {
   const row = await db.siteSetting.findOne({ where: { settingType: "sms_gateway" } });
@@ -263,16 +273,89 @@ const sendTransactionalSms = async (phone, smsText) => {
 // recipients: [{ phone, name }]
 const sendSmsToRecipients = async (recipients, smsText) => {
   if (!smsText?.trim()) throw new ApiError(400, "SMS text is required");
-  if (!recipients.length) throw new ApiError(400, "No recipients found");
-  const { gatewayType, result } = await dispatchSms(recipients, smsText);
+  const unique = uniqueRecipients(recipients);
+  if (!unique.length) throw new ApiError(400, "No recipients found");
+  const { gatewayType, result } = await dispatchSms(unique, smsText);
   return {
-    recipientCount: recipients.length,
+    recipientCount: unique.length,
     gatewayType,
     sent:    result.sent,
     failed:  result.failed,
     errors:  result.errors,
-    message: `SMS sent to ${result.sent} of ${recipients.length} recipient(s).`,
+    message: `SMS sent to ${result.sent} of ${unique.length} recipient(s).`,
   };
 };
 
-module.exports = { sendSmsMarketing, sendTransactionalSms, sendSmsToRecipients };
+// Single SMS: one number typed by the admin.
+const sendSingleSms = async ({ phone, smsText }) => {
+  const normalized = normalizePhone(String(phone || "").trim());
+  if (!isValidBdPhone(normalized)) throw new ApiError(400, "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন (01XXXXXXXXX)");
+  return sendSmsToRecipients([{ phone: normalized }], smsText);
+};
+
+/* ---------- Customer groups (stored in siteSetting, settingType "sms_groups") ---------- */
+
+const GROUP_SETTING_TYPE = "sms_groups";
+
+const getGroups = async () => {
+  const row = await db.siteSetting.findOne({ where: { settingType: GROUP_SETTING_TYPE } });
+  const data = normalizeSettingData(row?.data);
+  return Array.isArray(data.groups) ? data.groups : [];
+};
+
+// Keeps only usable groups: trimmed name, unique valid numbers, no duplicate ids.
+const sanitizeGroups = (groups) => {
+  if (!Array.isArray(groups)) throw new ApiError(400, "groups must be a list");
+  const ids = new Set();
+  return groups
+    .map((group, index) => {
+      const name = String(group?.name || "").trim();
+      if (!name) throw new ApiError(400, "প্রতিটি group-এর নাম দিন");
+      const phones = [...new Set(
+        (Array.isArray(group.phones) ? group.phones : [])
+          .map((phone) => normalizePhone(String(phone || "").trim()))
+          .filter(isValidBdPhone),
+      )];
+      let id = String(group.id || `g${Date.now()}${index}`);
+      while (ids.has(id)) id = `${id}x`;
+      ids.add(id);
+      return { id, name, phones };
+    });
+};
+
+const saveGroups = async (groups) => {
+  const clean = sanitizeGroups(groups);
+  const [row] = await db.siteSetting.findOrCreate({
+    where: { settingType: GROUP_SETTING_TYPE },
+    defaults: { settingType: GROUP_SETTING_TYPE, data: { groups: clean } },
+  });
+  if (!row.isNewRecord) await row.update({ data: { groups: clean } });
+  return clean;
+};
+
+const sendSmsToGroups = async (groupIds, smsText) => {
+  if (!smsText?.trim()) throw new ApiError(400, "SMS text is required");
+  const wanted = new Set((Array.isArray(groupIds) ? groupIds : []).map(String));
+  const selected = (await getGroups()).filter((group) => wanted.has(String(group.id)));
+  if (!selected.length) throw new ApiError(400, "কমপক্ষে একটি group বেছে নিন");
+  const recipients = selected.flatMap((group) => (group.phones || []).map((phone) => ({ phone })));
+  const result = await sendSmsToRecipients(recipients, smsText);
+  return { ...result, groups: selected.map((group) => group.name) };
+};
+
+// Numbers of a customer filter (All / Active Customers / Inactive Customers), used to build groups.
+const getFilterPhones = async (filter) => {
+  const recipients = await getRecipients(filter || "All");
+  return recipients.map((r) => r.phone);
+};
+
+module.exports = {
+  sendSmsMarketing,
+  sendTransactionalSms,
+  sendSmsToRecipients,
+  sendSingleSms,
+  getGroups,
+  saveGroups,
+  sendSmsToGroups,
+  getFilterPhones,
+};
