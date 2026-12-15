@@ -4,6 +4,9 @@ const auth = require("../../middlewares/auth");
 const OrderController = require("./order.controller");
 const { uploadFile } = require("../../middlewares/upload");
 const { assignEditedOrders } = require("./orderAccess");
+const db = require("../../../models");
+const ApiError = require("../../../error/ApiError");
+const { canDeleteOrder } = require("./orderDeletePermission");
 
 const router = express.Router();
 
@@ -140,11 +143,22 @@ router.put(
   assignEditedOrders,
   OrderController.updateOrder,
 );
-router.delete(
-  "/:id",
-  auth(ENUM_USER_ROLE.SUPER_ADMIN, ENUM_USER_ROLE.ADMIN),
-  OrderController.deleteOrder,
-);
+// Delete is switched per user (order_delete / incomplete_order_delete); the order's status decides which switch applies.
+const requireOrderDeletePermission = async (req, res, next) => {
+  try {
+    const order = await db.order.findByPk(req.params.id, { attributes: ["Id", "status"] });
+    // Missing order: let the controller answer 404.
+    if (!order) return next();
+    if (!canDeleteOrder(req.user, order.status)) {
+      return next(new ApiError(403, "Permission denied"));
+    }
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
+router.delete("/:id", auth(), requireOrderDeletePermission, OrderController.deleteOrder);
 
 const OrderRoutes = router;
 module.exports = OrderRoutes;

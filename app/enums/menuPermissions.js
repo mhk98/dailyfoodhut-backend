@@ -84,6 +84,8 @@ const MENU_PERMISSIONS = {
   PAYROLL: "payroll",
   PAYROLL_FINE: "payroll_fine",
   EXPIRED_PRODUCT: "expired_product",
+  EMPLOYEE_ACTIVITY: "employee_activity",
+  RIDER_PICKUP: "rider_pickup",
   PROFILE: "profile",
 };
 
@@ -111,6 +113,8 @@ const HOLYDEEN_DASHBOARD_MENU_PERMISSIONS = [
   "expense",
   "reports",
   "cache_clear",
+  "employee_activity",
+  "rider_pickup",
 ];
 
 const ALL_VALID_MENU_PERMISSIONS = [

@@ -85,6 +85,13 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: false,
       },
+      // Per-user switches, e.g. { order_delete: true, incomplete_order_delete: false }.
+      // Missing switch = role default.
+      permissionOverrides: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        defaultValue: null,
+      },
       deletedAt: {
         type: DataTypes.DATE,
         allowNull: true, // This will be used for soft delete

@@ -14,6 +14,7 @@ const { UserSearchableFields } = require("./user.constants");
 const sendEmail = require("../../middlewares/sendEmail");
 const welcomeCredentialsTemplate = require("../../utils/emailTemplates/welcomeCredentials");
 const RolePermissionService = require("../rolePermission/rolePermission.service");
+const { sanitizeOrderDeleteOverrides } = require("../order/orderDeletePermission");
 const { ENUM_USER_ROLE } = require("../../enums/user");
 const generateRandomPassword = () => {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#$!";
@@ -227,6 +228,9 @@ const updateUserFromDB = async (id, payload, actor = null) => {
   }
   if (payload.role) {
     await RolePermissionService.ensureRoleExists(payload.role);
+  }
+  if (payload.permissionOverrides !== undefined) {
+    payload.permissionOverrides = sanitizeOrderDeleteOverrides(payload.permissionOverrides);
   }
   if (payload.status) {
     const normalizedStatus = String(payload.status).trim().toLowerCase();

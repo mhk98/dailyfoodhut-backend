@@ -36,6 +36,8 @@ const FacebookCatalogueRoutes  = require("../modules/facebookCatalogue/facebookC
 const DashboardRoutes          = require("../modules/dashboard/dashboard.routes");
 const LandingPageRoutes        = require("../modules/landingPage/landingPage.routes");
 const ComboOfferRoutes         = require("../modules/comboOffer/comboOffer.routes");
+const EmployeeActivityRoutes   = require("../modules/employeeActivity/employeeActivity.routes");
+const RiderRoutes              = require("../modules/rider/rider.routes");
 const NotificationRoutes       = require("../modules/notification/notification.routes");
 const ExpenseRoutes            = require("../modules/expense/expense.routes");
 const ReportRoutes             = require("../modules/report/report.routes");
@@ -65,6 +67,8 @@ const moduleRoutes = [
   { path: "/customer-order",        route: OrderRoutes },
   { path: "/charge-settings",      route: ChargeSettingRoutes },
   { path: "/ip-blocks",            route: IpBlockRoutes },
+  { path: "/employee-activity",     route: EmployeeActivityRoutes },
+  { path: "/riders",                route: RiderRoutes },
   { path: "/site-settings",        route: SiteSettingRoutes },
   { path: "/order-status",         route: OrderStatusRoutes },
   { path: "/delivery-areas",       route: DeliveryAreaRoutes },

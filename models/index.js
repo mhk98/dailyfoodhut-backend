@@ -22,6 +22,10 @@ db.notification = require("../app/modules/notification/notification.model")(
   DataTypes,
 );
 
+// Riders (internal parcel delivery)
+db.rider = require("../app/modules/rider/rider.model")(db.sequelize, DataTypes);
+db.riderDeposit = require("../app/modules/rider/riderDeposit.model")(db.sequelize, DataTypes);
+
 // Products
 db.product = require("../app/modules/product/product.model")(
   db.sequelize,
@@ -301,6 +305,18 @@ const ensureUserOrderDistributionColumn = async () => {
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: false,
+    });
+  }
+};
+
+const ensureUserPermissionOverridesColumn = async () => {
+  const queryInterface = db.sequelize.getQueryInterface();
+  const tableName = db.user.getTableName();
+  const tableDefinition = await queryInterface.describeTable(tableName);
+  if (!tableDefinition.permissionOverrides) {
+    await queryInterface.addColumn(tableName, "permissionOverrides", {
+      type: DataTypes.JSON,
+      allowNull: true,
     });
   }
 };
@@ -1021,6 +1037,24 @@ const ensureOrderAssignmentColumns = async () => {
   });
 };
 
+// Rider parcel columns on orders (internal rider flow, not courier sync).
+const ensureOrderRiderColumns = async () => {
+  const queryInterface = db.sequelize.getQueryInterface();
+  const tableName = db.order.getTableName();
+  const maybeAdd = async (columnName, definition) => {
+    const tableDefinition = await queryInterface.describeTable(tableName);
+    if (!hasColumn(tableDefinition, columnName)) {
+      await queryInterface.addColumn(tableName, columnName, definition);
+    }
+  };
+
+  await maybeAdd("riderId", { type: DataTypes.INTEGER(10), allowNull: true });
+  await maybeAdd("riderName", { type: DataTypes.STRING(191), allowNull: true });
+  await maybeAdd("riderAssignedAt", { type: DataTypes.DATE, allowNull: true });
+  await maybeAdd("parcelStatus", { type: DataTypes.STRING(32), allowNull: true });
+  await maybeAdd("parcelStatusAt", { type: DataTypes.DATE, allowNull: true });
+};
+
 // Reward points / customers / reviews: columns added after their tables existed.
 const ensureRewardColumns = async () => {
   const queryInterface = db.sequelize.getQueryInterface();
@@ -1065,6 +1099,7 @@ db.ready = db.sequelize
     await ensureUserRoleColumn();
     await ensureUserStatusColumn();
     await ensureUserOrderDistributionColumn();
+    await ensureUserPermissionOverridesColumn();
     await ensureUserDocumentColumns();
     await ensureNotificationColumns();
     await ensureSupplierStatusNoteColumns();
@@ -1109,6 +1144,7 @@ db.ready = db.sequelize
     await ensureOrderStatusShowAfterColumn();
     await ensureOrderFraudGuardColumns();
     await ensureOrderAssignmentColumns();
+    await ensureOrderRiderColumns();
     await ensureLandingPageContentColumns();
     await ensureRewardColumns();
     // One customer per phone: add any phone from past orders that has none yet.
