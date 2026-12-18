@@ -12,4 +12,6 @@ exports.ENUM_USER_ROLE = {
   STAFF: "staff",
   EMPLOYEE: "employee",
   USER: "user",
+  // Delivery rider with a login to the rider app. Linked to a Riders row through Riders.userId.
+  RIDER: "rider",
 };

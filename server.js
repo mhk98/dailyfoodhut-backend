@@ -37,6 +37,22 @@ const rewardWorker =
     service: require("./app/modules/reward/reward.service"),
   });
 
+// Rider summary email: off unless RIDER_REPORT_SCHEDULER=true.
+const riderReportWorker =
+  require("./app/modules/rider/reportScheduler.worker").createRiderReportWorker({
+    ready: db.ready,
+    service: require("./app/modules/rider/workforceFinance.service"),
+    enabled: require("./app/modules/rider/reportScheduler.worker").isEnabled(),
+  });
+
+// Phase 5: looks up customer addresses for route ordering. On unless GEOCODE_ENABLED=false.
+const geocodeWorker =
+  require("./app/modules/rider/geocode.worker").createGeocodeWorker({
+    ready: db.ready,
+    service: require("./app/modules/rider/geocode.service"),
+    enabled: require("./app/modules/rider/geocode.worker").isEnabled(),
+  });
+
 const app = express();
 const server = http.createServer(app);
 // The Next.js rewrite proxy reuses keep-alive sockets. Node's default 5s
@@ -386,6 +402,8 @@ const startServer = async () => {
       courierSyncWorker.start();
       erpSyncWorker.start();
       rewardWorker.start();
+      riderReportWorker.start();
+      geocodeWorker.start();
     });
   } catch (error) {
     console.error("❌ Failed to connect to database:", error.message);
@@ -421,6 +439,8 @@ const shutdown = async (signal) => {
     await courierSyncWorker.stop();
     await erpSyncWorker.stop();
     await rewardWorker.stop();
+    await riderReportWorker.stop();
+    await geocodeWorker.stop();
     await new Promise((resolve) => server.close(resolve));
     await db.sequelize.close();
     console.log("Server closed");

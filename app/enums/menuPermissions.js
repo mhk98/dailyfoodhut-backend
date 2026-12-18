@@ -86,6 +86,16 @@ const MENU_PERMISSIONS = {
   EXPIRED_PRODUCT: "expired_product",
   EMPLOYEE_ACTIVITY: "employee_activity",
   RIDER_PICKUP: "rider_pickup",
+  // Finer rider permissions. The legacy rider_pickup grants all of them (see rolePermission.service).
+  RIDER_VIEW: "rider_view",
+  RIDER_MANAGE: "rider_manage",
+  RIDER_ASSIGN: "rider_assign",
+  RIDER_STATUS: "rider_status",
+  RIDER_COD_VIEW: "rider_cod_view",
+  RIDER_COD_COLLECT: "rider_cod_collect",
+  RIDER_SETTLE: "rider_settle",
+  RIDER_SETTLE_VERIFY: "rider_settle_verify",
+  RIDER_REPORT: "rider_report",
   PROFILE: "profile",
 };
 

@@ -249,8 +249,11 @@ const sendTransactionalSms = async (phone, smsText) => {
   const gatewayType = settings?.type || "";
   const recipients = [{ phone }];
 
-  if (settings.status === false || settings.otpVerification === false) {
+  if (settings.status === false) {
     throw new ApiError(503, "SMS gateway is disabled.");
+  }
+  if (settings.otpVerification === false) {
+    throw new ApiError(503, "Order OTP SMS is turned off in SMS Gateway settings.");
   }
 
   if (!gatewayType) {
@@ -349,9 +352,18 @@ const getFilterPhones = async (filter) => {
   return recipients.map((r) => r.phone);
 };
 
+// Per-event switches on the SMS Gateway page (orderConfirm, otpVerification, ...).
+// The gateway's master "Gateway Status" must be on, and the event's own switch must not be off.
+// A switch that was never saved counts as on.
+const isSmsEventEnabled = async (flag) => {
+  const settings = await getSmsGatewaySettings();
+  return settings.status !== false && settings[flag] !== false;
+};
+
 module.exports = {
   sendSmsMarketing,
   sendTransactionalSms,
+  isSmsEventEnabled,
   sendSmsToRecipients,
   sendSingleSms,
   getGroups,

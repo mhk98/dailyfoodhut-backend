@@ -387,6 +387,16 @@ const hasMenuPermission = (userPermissions = [], requiredPermission) => {
     cod_charge: ["website_setting"],
     delivery_advance: ["website_setting"],
     delivery_charge: ["website_setting"],
+    // Legacy rider_pickup users keep every rider action; new roles can get only some.
+    rider_view: ["rider_pickup"],
+    rider_manage: ["rider_pickup"],
+    rider_assign: ["rider_pickup"],
+    rider_status: ["rider_pickup"],
+    rider_cod_view: ["rider_pickup"],
+    rider_cod_collect: ["rider_pickup"],
+    rider_settle: ["rider_pickup"],
+    rider_settle_verify: ["rider_pickup"],
+    rider_report: ["rider_pickup"],
   };
 
   return (

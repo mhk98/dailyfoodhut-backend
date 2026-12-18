@@ -25,6 +25,17 @@ db.notification = require("../app/modules/notification/notification.model")(
 // Riders (internal parcel delivery)
 db.rider = require("../app/modules/rider/rider.model")(db.sequelize, DataTypes);
 db.riderDeposit = require("../app/modules/rider/riderDeposit.model")(db.sequelize, DataTypes);
+db.riderAuditLog = require("../app/modules/rider/riderAuditLog.model")(db.sequelize, DataTypes);
+db.riderAssignment = require("../app/modules/rider/riderAssignment.model")(db.sequelize, DataTypes);
+db.deliveryAttempt = require("../app/modules/rider/deliveryAttempt.model")(db.sequelize, DataTypes);
+db.deliveryProof = require("../app/modules/rider/deliveryProof.model")(db.sequelize, DataTypes);
+db.codLedger = require("../app/modules/rider/codLedger.model")(db.sequelize, DataTypes);
+db.codSettlement = require("../app/modules/rider/codSettlement.model")(db.sequelize, DataTypes);
+db.riderAttendance = require("../app/modules/rider/riderAttendance.model")(db.sequelize, DataTypes);
+db.payrollRun = require("../app/modules/rider/payrollRun.model")(db.sequelize, DataTypes);
+db.riderClaim = require("../app/modules/rider/riderClaim.model")(db.sequelize, DataTypes);
+db.orderGeocode = require("../app/modules/rider/orderGeocode.model")(db.sequelize, DataTypes);
+db.pushSubscription = require("../app/modules/rider/pushSubscription.model")(db.sequelize, DataTypes);
 
 // Products
 db.product = require("../app/modules/product/product.model")(
@@ -1037,23 +1048,6 @@ const ensureOrderAssignmentColumns = async () => {
   });
 };
 
-// Rider parcel columns on orders (internal rider flow, not courier sync).
-const ensureOrderRiderColumns = async () => {
-  const queryInterface = db.sequelize.getQueryInterface();
-  const tableName = db.order.getTableName();
-  const maybeAdd = async (columnName, definition) => {
-    const tableDefinition = await queryInterface.describeTable(tableName);
-    if (!hasColumn(tableDefinition, columnName)) {
-      await queryInterface.addColumn(tableName, columnName, definition);
-    }
-  };
-
-  await maybeAdd("riderId", { type: DataTypes.INTEGER(10), allowNull: true });
-  await maybeAdd("riderName", { type: DataTypes.STRING(191), allowNull: true });
-  await maybeAdd("riderAssignedAt", { type: DataTypes.DATE, allowNull: true });
-  await maybeAdd("parcelStatus", { type: DataTypes.STRING(32), allowNull: true });
-  await maybeAdd("parcelStatusAt", { type: DataTypes.DATE, allowNull: true });
-};
 
 // Reward points / customers / reviews: columns added after their tables existed.
 const ensureRewardColumns = async () => {
@@ -1144,7 +1138,8 @@ db.ready = db.sequelize
     await ensureOrderStatusShowAfterColumn();
     await ensureOrderFraudGuardColumns();
     await ensureOrderAssignmentColumns();
-    await ensureOrderRiderColumns();
+    // Versioned migrations (db/migrations). Rider columns and indexes live there now.
+    await require("../db/migrations/runner").runMigrations({ sequelize: db.sequelize, DataTypes });
     await ensureLandingPageContentColumns();
     await ensureRewardColumns();
     // One customer per phone: add any phone from past orders that has none yet.

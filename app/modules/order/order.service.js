@@ -1129,7 +1129,8 @@ const buildOrderReceivedSms = (order) => {
 const sendOrderReceivedSms = (order) => {
   const phone = String(order.customerPhone || "").replace(/\D/g, "");
   if (phone.length < 10) return;
-  SmsMarketingService.sendSmsToRecipients([{ phone }], buildOrderReceivedSms(order))
+  SmsMarketingService.isSmsEventEnabled("orderConfirm")
+    .then((enabled) => (enabled ? SmsMarketingService.sendSmsToRecipients([{ phone }], buildOrderReceivedSms(order)) : null))
     .catch((error) => console.error("Order SMS failed:", error.message));
 };
 

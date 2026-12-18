@@ -18,6 +18,11 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: "active",
       },
       note: { type: DataTypes.TEXT, allowNull: true },
+      // Login of this rider (Users table). NULL = no app account yet.
+      userId: { type: DataTypes.INTEGER(10), allowNull: true },
+      // Phase 4: set while suspended (status is then "inactive"). Cleared on reinstate.
+      suspendedAt: { type: DataTypes.DATE, allowNull: true },
+      suspendedReason: { type: DataTypes.TEXT, allowNull: true },
     },
     {
       tableName: "Riders",

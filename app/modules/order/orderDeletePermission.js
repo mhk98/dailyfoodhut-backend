@@ -5,8 +5,8 @@ const ORDER_DELETE = "order_delete";
 const INCOMPLETE_ORDER_DELETE = "incomplete_order_delete";
 const ORDER_DELETE_KEYS = [ORDER_DELETE, INCOMPLETE_ORDER_DELETE];
 
-// Without an explicit switch, only these roles may delete orders (the behaviour before switches existed).
-const DEFAULT_DELETE_ROLES = [ENUM_USER_ROLE.SUPER_ADMIN, ENUM_USER_ROLE.ADMIN];
+// These roles can always delete orders; their switches are ignored.
+const ALWAYS_DELETE_ROLES = [ENUM_USER_ROLE.SUPER_ADMIN, ENUM_USER_ROLE.ADMIN];
 
 const readSwitch = (user, key) => {
   const value = user?.permissionOverrides?.[key];
@@ -15,13 +15,14 @@ const readSwitch = (user, key) => {
 
 // Deleting any order.
 const canDeleteAnyOrder = (user) => {
+  if (ALWAYS_DELETE_ROLES.includes(user?.role)) return true;
   const explicit = readSwitch(user, ORDER_DELETE);
-  if (explicit !== null) return explicit;
-  return DEFAULT_DELETE_ROLES.includes(user?.role);
+  return explicit !== null ? explicit : false;
 };
 
 // Incomplete orders have their own switch; without it they follow the general one.
 const canDeleteOrder = (user, status) => {
+  if (ALWAYS_DELETE_ROLES.includes(user?.role)) return true;
   if (String(status || "").toLowerCase() === "incomplete") {
     const explicit = readSwitch(user, INCOMPLETE_ORDER_DELETE);
     if (explicit !== null) return explicit;
@@ -41,6 +42,7 @@ const sanitizeOrderDeleteOverrides = (value) => {
 };
 
 module.exports = {
+  ALWAYS_DELETE_ROLES,
   ORDER_DELETE,
   INCOMPLETE_ORDER_DELETE,
   canDeleteAnyOrder,
