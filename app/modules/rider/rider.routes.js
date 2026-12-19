@@ -1,7 +1,7 @@
 const router = require("express").Router();
 const auth = require("../../middlewares/auth");
 const { requireMenuPermission } = require("../../middlewares/requireMenuPermission");
-const { uploadSingle } = require("../../middlewares/upload");
+const { uploadProofPhoto } = require("../../middlewares/upload");
 const C = require("./rider.controller");
 const D = require("./delivery.controller");
 const G = require("./cod.controller");
@@ -26,7 +26,7 @@ router.patch("/me/parcels/:orderId/status", ...mine, ownParcel, S.changeStatus);
 router.get("/me/parcels/:orderId/timeline", ...mine, ownParcel, D.timeline);
 router.get("/me/parcels/:orderId/attempts", ...mine, ownParcel, D.listAttempts);
 router.post("/me/parcels/:orderId/otp", ...mine, ownParcel, D.sendOtp);
-router.post("/me/parcels/:orderId/attempts", ...mine, ownParcel, uploadSingle, D.recordAttempt);
+router.post("/me/parcels/:orderId/attempts", ...mine, ownParcel, uploadProofPhoto, D.recordAttempt);
 router.get("/me/proofs/:proofId/photo", ...mine, S.requireOwnProof, D.proofPhoto);
 // Attendance (Phase 4): the rider's own shift
 router.get("/me/shift", ...mine, W.myShift);
@@ -50,7 +50,7 @@ router.get("/parcels/:orderId/timeline", ...can(P.RIDER_VIEW), D.timeline);
 // Delivery: OTP, attempts (with optional photo field "image"), proof photo
 router.post("/parcels/:orderId/otp", ...can(P.RIDER_STATUS), D.sendOtp);
 router.get("/parcels/:orderId/attempts", ...can(P.RIDER_VIEW), D.listAttempts);
-router.post("/parcels/:orderId/attempts", ...can(P.RIDER_STATUS), uploadSingle, D.recordAttempt);
+router.post("/parcels/:orderId/attempts", ...can(P.RIDER_STATUS), uploadProofPhoto, D.recordAttempt);
 router.get("/proofs/:proofId/photo", ...can(P.RIDER_VIEW), D.proofPhoto);
 
 // COD ledger

@@ -7,22 +7,13 @@ const path = require("path");
 const { Op } = require("sequelize");
 const db = require("../../../models");
 const ApiError = require("../../../error/ApiError");
-const { UPLOAD_DIR } = require("../../../helpers/fileStorage");
+const { PROOF_DIR, PROOF_TMP_DIR } = require("../../../helpers/fileStorage");
 const { recordRiderAudit } = require("./riderAudit");
 const Rules = require("./deliveryRules");
 const RiderRules = require("./riderRules");
 const Ledger = require("./ledgerService");
 const SmsMarketingService = require("../smsMarketing/smsMarketing.service");
 
-// Delivery photos are kept outside the public /images folder.
-const PROOF_DIR = path.resolve(
-  __dirname,
-  "..",
-  "..",
-  "..",
-  process.env.PROOF_DIR || "private/proofs",
-);
-fs.mkdirSync(PROOF_DIR, { recursive: true });
 
 const PHOTO_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
 
@@ -113,7 +104,7 @@ const sendOtp = async (orderId, actor) => {
 
 // Moves an uploaded file from the public folder into the private proof folder.
 const moveToPrivate = async (filename) => {
-  const from = path.join(UPLOAD_DIR, filename);
+  const from = path.join(PROOF_TMP_DIR, filename);
   const to = path.join(PROOF_DIR, filename);
   try {
     await fs.promises.rename(from, to);
@@ -126,7 +117,7 @@ const moveToPrivate = async (filename) => {
 
 const discardUpload = async (file) => {
   if (!file?.filename) return;
-  await fs.promises.unlink(path.join(UPLOAD_DIR, file.filename)).catch(() => {});
+  await fs.promises.unlink(path.join(PROOF_TMP_DIR, file.filename)).catch(() => {});
 };
 
 // Absolute path of a photo proof, after checking the row exists and is a photo.

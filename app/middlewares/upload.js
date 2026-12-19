@@ -1,7 +1,7 @@
 const multer = require("multer");
 const path = require("path");
 const { randomUUID } = require("crypto");
-const { UPLOAD_DIR } = require("../../helpers/fileStorage");
+const { UPLOAD_DIR, PROOF_TMP_DIR } = require("../../helpers/fileStorage");
 const ApiError = require("../../error/ApiError");
 
 // Allowed MIME types — zip removed (security risk)
@@ -121,6 +121,20 @@ const uploadUserDocuments = withStorage(
 
 const uploadMultiple = withStorage(createUpload().array("gallery_images", 10));
 
+// Delivery photo from the rider app: written to the private temp folder, never to /images.
+const proofStorage = multer.diskStorage({
+  destination: PROOF_TMP_DIR,
+  filename: (req, file, cb) => cb(null, generateFileName(file)),
+});
+
+const uploadProofPhoto = withStorage(
+  multer({
+    storage: proofStorage,
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter,
+  }).single("image"),
+);
+
 const uploadAvatar = withStorage(
   multer({
     storage,
@@ -136,4 +150,5 @@ module.exports = {
   uploadUserDocuments,
   uploadMultiple,
   uploadAvatar,
+  uploadProofPhoto,
 };
