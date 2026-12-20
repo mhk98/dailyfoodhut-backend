@@ -7,6 +7,9 @@
 const ApiError = require("../../../error/ApiError");
 const { PARCEL_STATUSES } = require("./riderRules");
 
+// Order payment status values the parcel list can be filtered by (order.meta.paymentStatus).
+const PAYMENT_STATUS_FILTERS = ["pending", "unverified", "paid"];
+
 const fail = (message) => {
   throw new ApiError(400, message);
 };
@@ -141,6 +144,10 @@ const parcelQuery = (query = {}) => {
   if (query.parcelStatus !== undefined && query.parcelStatus !== "") {
     if (!PARCEL_STATUSES.includes(query.parcelStatus)) fail("parcelStatus is not a known status");
     out.parcelStatus = query.parcelStatus;
+  }
+  if (query.paymentStatus !== undefined && query.paymentStatus !== "") {
+    if (!PAYMENT_STATUS_FILTERS.includes(query.paymentStatus)) fail("paymentStatus is not a known value");
+    out.paymentStatus = query.paymentStatus;
   }
   const search = toText(query.search, "search", { max: 100 });
   if (search) out.search = search;

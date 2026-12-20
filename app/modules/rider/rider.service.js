@@ -1,5 +1,7 @@
 const { Op } = require("sequelize");
 const db = require("../../../models");
+const { metaText } = require("../order/orderFilters");
+const { parseVariantWeight } = require("../../../shared/productVariants");
 const ApiError = require("../../../error/ApiError");
 const { recordRiderAudit } = require("./riderAudit");
 const Rules = require("./riderRules");
@@ -205,6 +207,40 @@ const deleteRider = async (id, actor) =>
 
 // ── Parcels ──────────────────────────────────────────────────
 
+// The order's note is JSON text: items (name, variant, qty) and paymentStatus live there.
+const parseOrderNote = (note) => {
+  if (note && typeof note === "object") return note;
+  try {
+    const value = JSON.parse(note || "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch {
+    return {};
+  }
+};
+
+// Item summary, total weight in kg (from weight variants, null if none), and payment status for one parcel row.
+const parcelDetails = (row) => {
+  const meta = parseOrderNote(row.note);
+  const items = Array.isArray(meta.items) ? meta.items : [];
+  const itemSummary =
+    items.map((item) => `${item.name}${item.variant ? ` (${item.variant})` : ""} x${item.qty || 1}`).join(", ") ||
+    row.productName ||
+    "";
+  let grams = 0;
+  let hasWeight = false;
+  items.forEach((item) => {
+    const weight = parseVariantWeight(item.options || { variant: item.variant });
+    if (!weight) return;
+    hasWeight = true;
+    grams += (weight.unit === "kg" ? weight.amount * 1000 : weight.amount) * (Number(item.qty) || 1);
+  });
+  return {
+    itemSummary,
+    weightKg: hasWeight ? Math.round(grams) / 1000 : null,
+    paymentStatus: String(meta.paymentStatus || "pending").toLowerCase(),
+  };
+};
+
 const listParcels = async (query = {}) => {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(MAX_LIMIT, Math.max(1, Number(query.limit) || 50));
@@ -221,6 +257,14 @@ const listParcels = async (query = {}) => {
   }
   if (query.parcelStatus && PARCEL_STATUSES.includes(query.parcelStatus)) {
     where.parcelStatus = { [Op.in]: DB_VALUES_BY_STATUS[query.parcelStatus] };
+  }
+  if (query.paymentStatus) {
+    // Payment status lives in the order's JSON note; a missing value counts as "pending", as in the order list.
+    where[Op.and] = [
+      db.sequelize.literal(
+        `LOWER(TRIM(COALESCE(${metaText("$.paymentStatus")}, 'pending'))) = ${db.sequelize.escape(String(query.paymentStatus).toLowerCase())}`
+      ),
+    ];
   }
   if (query.search) {
     const like = `%${clean(query.search)}%`;
@@ -240,6 +284,8 @@ const listParcels = async (query = {}) => {
       "customerPhone",
       "customerArea",
       "customerDistrict",
+      "productName",
+      "quantity",
       "totalBill",
       "advance",
       "note",
@@ -257,19 +303,32 @@ const listParcels = async (query = {}) => {
   });
 
   // Counts per status for the summary cards (legacy values folded into their new status).
+  // Quantity and amount are summed per status too, for the summary cards.
   const grouped = await db.order.findAll({
-    attributes: ["parcelStatus", [db.sequelize.fn("COUNT", db.sequelize.col("Id")), "total"]],
+    attributes: [
+      "parcelStatus",
+      [db.sequelize.fn("COUNT", db.sequelize.col("Id")), "total"],
+      [db.sequelize.fn("SUM", db.sequelize.col("quantity")), "quantity"],
+      [db.sequelize.fn("SUM", db.sequelize.col("totalBill")), "amount"],
+    ],
     group: ["parcelStatus"],
     raw: true,
   });
   const counts = Object.fromEntries(PARCEL_STATUSES.map((s) => [s, 0]));
+  const totals = Object.fromEntries(PARCEL_STATUSES.map((s) => [s, { quantity: 0, amount: 0 }]));
   grouped.forEach((row) => {
-    counts[normalizeStatus(row.parcelStatus)] += Number(row.total) || 0;
+    const status = normalizeStatus(row.parcelStatus);
+    counts[status] += Number(row.total) || 0;
+    totals[status].quantity += Number(row.quantity) || 0;
+    totals[status].amount += Number(row.amount) || 0;
   });
 
   return {
-    data: rows.map((row) => ({ ...row.toJSON(), parcelStatus: normalizeStatus(row.parcelStatus) })),
-    meta: { page, limit, total: count, counts },
+    data: rows.map((row) => {
+      const json = row.toJSON();
+      return { ...json, ...parcelDetails(json), parcelStatus: normalizeStatus(json.parcelStatus) };
+    }),
+    meta: { page, limit, total: count, counts, totals },
   };
 };
 
