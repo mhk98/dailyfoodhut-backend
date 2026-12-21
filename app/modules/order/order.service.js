@@ -1131,6 +1131,12 @@ const sendOrderReceivedSms = (order) => {
   if (phone.length < 10) return;
   SmsMarketingService.isSmsEventEnabled("orderConfirm")
     .then((enabled) => (enabled ? SmsMarketingService.sendSmsToRecipients([{ phone }], buildOrderReceivedSms(order)) : null))
+    .then((result) => {
+      // The gateway reports a rejected SMS in its result instead of throwing; log it so it is visible.
+      if (!result) return;
+      if (result.failed > 0) console.error(`Order SMS not delivered (${order.orderId}):`, JSON.stringify(result.errors));
+      else console.log(`Order SMS sent (${order.orderId}) via ${result.gatewayType}`);
+    })
     .catch((error) => console.error("Order SMS failed:", error.message));
 };
 
@@ -1207,7 +1213,8 @@ const createOrderInDB = async (payload, options = {}) => {
       data: { orderId: order.Id, invoiceId: order.orderId },
     },
   ).catch((error) => console.error("Order notification failed:", error.message));
-  sendOrderReceivedSms(order);
+  // The public shape carries customerAddress (the SMS shows it); the raw model does not.
+  sendOrderReceivedSms(toPublicOrder(order));
   return toPublicOrder(order);
 };
 
