@@ -2,6 +2,7 @@ const express = require("express");
 const UserRoutes = require("../modules/user/user.routes");
 const CustomerRoutes = require("../modules/customer/customer.routes");
 const RolePermissionRoutes = require("../modules/rolePermission/rolePermission.routes");
+const CallCenterRoutes = require("../modules/callCenter/callCenter.routes");
 const ProductRoutes = require("../modules/product/product.routes");
 const VariationRoutes = require("../modules/variation/variation.routes");
 const CategoryRoutes = require("../modules/category/category.routes");
@@ -50,6 +51,7 @@ const moduleRoutes = [
   { path: "/user",                 route: UserRoutes },
   { path: "/customer",             route: CustomerRoutes },
   { path: "/role-permissions",     route: RolePermissionRoutes },
+  { path: "/calls",                route: CallCenterRoutes },
   { path: "/product",              route: ProductRoutes },
   { path: "/variation",            route: VariationRoutes },
   { path: "/category",             route: CategoryRoutes },

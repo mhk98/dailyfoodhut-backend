@@ -5,7 +5,7 @@ const { runMigrations } = require('../db/migrations/runner');
 // A fake Sequelize that records DDL and tracks the SchemaMigrations table in memory.
 // Enough to exercise the runner and the rider migration without a real MySQL server.
 function fakeDb({ existingColumns = [], existingIndexes = {} } = {}) {
-  const calls = { addColumn: [], addIndex: [], createTable: [] };
+  const calls = { addColumn: [], addIndex: [], createTable: [], sync: [] };
   const applied = new Set();
   const columns = new Set(existingColumns);
   const indexes = JSON.parse(JSON.stringify(existingIndexes)); // table -> [names]
@@ -23,10 +23,19 @@ function fakeDb({ existingColumns = [], existingIndexes = {} } = {}) {
     DeliveryProof: { getTableName: () => 'DeliveryProofs' },
     CodLedger: { getTableName: () => 'CodLedger' },
     CodSettlement: { getTableName: () => 'CodSettlements' },
+    // call center models (created by sync in the 20261223-call-center migration)
+    AgentExtension: { getTableName: () => 'agent_extensions', sync: async () => calls.sync.push('AgentExtension') },
+    Call: { getTableName: () => 'calls', sync: async () => calls.sync.push('Call') },
+    CallNote: { getTableName: () => 'call_notes', sync: async () => calls.sync.push('CallNote') },
+    Callback: { getTableName: () => 'callbacks', sync: async () => calls.sync.push('Callback') },
+    AutoCallJob: { getTableName: () => 'auto_call_jobs', sync: async () => calls.sync.push('AutoCallJob') },
+    CallAnalysis: { getTableName: () => 'call_analysis', sync: async () => calls.sync.push('CallAnalysis') },
+    ScoringRule: { getTableName: () => 'scoring_rules', sync: async () => calls.sync.push('ScoringRule') },
   };
 
   const queryInterface = {
     createTable: async (name) => calls.createTable.push(name),
+    showAllTables: async () => [...calls.createTable],
     describeTable: async () => Object.fromEntries([...columns].map((c) => [c, {}])),
     addColumn: async (table, name) => {
       calls.addColumn.push([table, name]);
@@ -73,11 +82,16 @@ test('first run adds the rider columns and every index, and records the migratio
     '20261219-cod-ledger-and-delivery-indexes',
     '20261220-rider-app-accounts',
     '20261221-rider-suspension',
+    '20261223-call-center',
+    '20261224-call-history',
+    '20261225-auto-call',
+    '20261226-ai-provider-keys',
   ]);
   assert.deepEqual(
     fake.calls.addColumn.map(([, name]) => name),
-    ['riderId', 'riderName', 'riderAssignedAt', 'parcelStatus', 'parcelStatusAt', 'userId', 'acceptedAt', 'suspendedAt', 'suspendedReason'],
+    ['riderId', 'riderName', 'riderAssignedAt', 'parcelStatus', 'parcelStatusAt', 'userId', 'acceptedAt', 'suspendedAt', 'suspendedReason', 'last_call_at', 'call_count', 'last_call_result', 'notified_at', 'queued_at', 'last_call_id'],
   );
+  assert.deepEqual(fake.calls.sync, ['AgentExtension', 'Call', 'CallNote', 'Callback', 'AutoCallJob', 'CallAnalysis', 'ScoringRule']);
   assert.equal(fake.calls.addIndex.length, 17);
   assert.ok(fake.applied.has('20261218-rider-columns-and-indexes'));
 });
@@ -88,13 +102,13 @@ test('second run is a no-op', async () => {
   const second = await runMigrations(fake);
 
   assert.deepEqual(second.applied, []);
-  assert.equal(fake.calls.addColumn.length, 9);
+  assert.equal(fake.calls.addColumn.length, 15);
   assert.equal(fake.calls.addIndex.length, 17);
 });
 
 test('existing databases: columns and indexes already present are skipped', async () => {
   const fake = fakeDb({
-    existingColumns: ['id', 'riderId', 'riderName', 'riderAssignedAt', 'parcelStatus', 'parcelStatusAt', 'userId', 'acceptedAt', 'suspendedAt', 'suspendedReason'],
+    existingColumns: ['id', 'riderId', 'riderName', 'riderAssignedAt', 'parcelStatus', 'parcelStatusAt', 'userId', 'acceptedAt', 'suspendedAt', 'suspendedReason', 'last_call_at', 'call_count', 'last_call_result', 'notified_at', 'queued_at', 'last_call_id'],
     existingIndexes: {
       Orders: ['orders_rider_parcel_status', 'orders_parcel_status_at'],
       Riders: ['riders_phone', 'riders_user_id_unique'],

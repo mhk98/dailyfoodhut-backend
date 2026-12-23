@@ -28,9 +28,9 @@ function setup() {
       rows.push(row); return row;
     },
   };
-  const db = { order: Order, user: {}, orderWriteLock: { async findByPk(id, options) {
+  const db = { order: Order, user: { async findAll() { return []; }, async findOne() { return null; } }, customer: { async findOne() { return null; } }, ipBlock: { async findOne() { return null; }, async create() { return {}; } }, product: { async findAll() { return []; } }, variation: { async findAll() { return []; } }, expense: { async findAll() { return []; } }, orderWriteLock: { async findByPk(id, options) {
     assert.equal(options.lock, 'UPDATE'); return { Id: id };
-  } }, sequelize: { transaction(work) {
+  } }, sequelize: { where: (...a) => require('sequelize').where(...a), fn: (...a) => require('sequelize').fn(...a), col: (...a) => require('sequelize').col(...a), literal: (...a) => require('sequelize').literal(...a), transaction(work) {
     const result = queue.then(() => work({ LOCK: { UPDATE: 'UPDATE' } }));
     queue = result.catch(() => {}); return result;
   } } };
@@ -41,6 +41,16 @@ function setup() {
     if (name.includes('couponCode.service')) return { validateCoupon: async () => { throw Error('expired coupon'); } };
     if (name === './orderPricing') return { priceOrderItems: async (payload) => payload };
     if (name === './orderStock') return { registerOrderStockHooks() {} };
+    if (name === './orderStatusHistory') return { appendStatusHistory: require('../app/modules/order/orderStatusHistory').appendStatusHistory, registerOrderStatusHistoryHook() {} };
+    if (name === './erpSync') return { registerErpSyncHooks() {}, queueOrderPush() {} };
+    if (name === '../reward/reward.service') return { registerRewardHooks() {}, applyRewardRedemption: async (payload) => ({ ...payload, rewardPoints: 0 }), recordRedemption: async () => {}, syncOrderRewards: async () => {} };
+    if (name === '../smsMarketing/smsMarketing.service') return { isSmsEventEnabled: async () => false, sendSmsToRecipients: async () => {}, sendTransactionalSms: async () => {} };
+    if (name === '../orderStatus/orderStatus.service') return { toOrderStatusKey: (v) => v, getActiveStatusOptions: async () => [], getActiveStatusKeys: async () => [] };
+    if (name === './order.constants') return require('../app/modules/order/order.constants');
+    if (name === './orderReports') return require('../app/modules/order/orderReports');
+    if (name === './orderAccess') return { MIN_OPEN_SEARCH_LENGTH: 2, scopeOrdersToUser: (q) => q };
+    if (name === './orderFilters') return { buildOrderListFilterConditions: () => ({}), hasProductFilter: () => false, metaText: () => '' };
+    if (name === '../customer/customerSync') return { ...require('../app/modules/customer/customerSync'), registerCustomerSyncHooks() {} };
     if (name === 'crypto' || name === 'sequelize') return require(name);
     if (name.includes('ApiError')) return class extends Error { constructor(code, message) { super(message); this.statusCode = code; } };
     return {};

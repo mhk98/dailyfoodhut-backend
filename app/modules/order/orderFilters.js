@@ -56,6 +56,7 @@ const ORDER_LIST_FILTER_KEYS = [
   "discountValue",
   "discountOp",
   "salesIncludeReturns",
+  "callFilter",
 ];
 
 const COMPARE_OPERATORS = { gte: ">=", lte: "<=", gt: ">", lt: "<", eq: "=" };
@@ -254,6 +255,13 @@ const buildOrderListFilterConditions = (filters = {}) => {
     if (dateCondition) add(dateCondition);
   } else if (filters.printStatus === "not_printed") {
     add(`${metaText("$.printedAt")} IS NULL`);
+  }
+
+  // Call center: "not called today" (no call since the start of today) and "no answer more than 3 times".
+  if (filters.callFilter === "not_called_today") {
+    add("(`Order`.`last_call_at` IS NULL OR DATE(`Order`.`last_call_at`) < CURDATE())");
+  } else if (filters.callFilter === "no_answer_over_3") {
+    add("(SELECT COUNT(*) FROM `calls` AS c WHERE c.`order_id` = `Order`.`Id` AND c.`result` = 'no_answer') > 3");
   }
 
   if (filters.courierMark === "marked") add(`COALESCE(\`Order\`.\`courier\`, '') <> '' AND NOT ${courierBooked}`);

@@ -127,6 +127,20 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.DATE,
         allowNull: true,
       },
+      // Call center summary, shown on the order list (kept in sync by the call center service).
+      last_call_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      call_count: {
+        type: DataTypes.INTEGER(10),
+        allowNull: false,
+        defaultValue: 0,
+      },
+      last_call_result: {
+        type: DataTypes.STRING(40),
+        allowNull: true,
+      },
     },
     {
       timestamps: true,

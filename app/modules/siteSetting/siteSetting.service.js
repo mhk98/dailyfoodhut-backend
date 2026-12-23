@@ -6,6 +6,7 @@ const { normalizeRewardSettings } = require("../reward/reward.settings");
 const VALID_TYPES = [
   "general", "social_media", "contact",
   "courier_api", "payment_gateway", "sms_gateway", "fraud_checker", "header", "footer", "website_footer", "order_block", "reward",
+  "call_center",
 ];
 
 const validateType = (settingType) => {

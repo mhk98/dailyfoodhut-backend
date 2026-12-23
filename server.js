@@ -404,6 +404,9 @@ const startServer = async () => {
       rewardWorker.start();
       riderReportWorker.start();
       geocodeWorker.start();
+      // Call center (Asterisk ARI). Off unless CALL_CENTER_ENABLED=true; never blocks startup.
+      require("./app/modules/callCenter/callCenter.runtime").startCallCenter();
+      require("./app/modules/callCenter/callCenter.runtime").startCallMaintenance();
     });
   } catch (error) {
     console.error("❌ Failed to connect to database:", error.message);
@@ -441,6 +444,8 @@ const shutdown = async (signal) => {
     await rewardWorker.stop();
     await riderReportWorker.stop();
     await geocodeWorker.stop();
+    require("./app/modules/callCenter/callCenter.runtime").stopCallCenter();
+    require("./app/modules/callCenter/callCenter.runtime").stopCallMaintenance();
     await new Promise((resolve) => server.close(resolve));
     await db.sequelize.close();
     console.log("Server closed");

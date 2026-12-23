@@ -43,6 +43,7 @@ function setup(provider, { fail = false, changed = false, status = 'in_courier' 
       Object.assign(row, values); return [1];
     },
   } };
+  db.sequelize = { where: (...a) => require('sequelize').where(...a), fn: (...a) => require('sequelize').fn(...a), col: (...a) => require('sequelize').col(...a), literal: (...a) => require('sequelize').literal(...a), };
   const context = { module: { exports: {} }, console, process, setTimeout, clearTimeout, AbortController,
     async fetch(url) {
       if (fail) throw Error('courier offline');
@@ -59,6 +60,16 @@ function setup(provider, { fail = false, changed = false, status = 'in_courier' 
       } }) };
       if (name === './orderPricing') return { priceOrderItems: async (payload) => payload };
       if (name === './orderStock') return { registerOrderStockHooks() {} };
+    if (name === './orderStatusHistory') return { appendStatusHistory: require('../app/modules/order/orderStatusHistory').appendStatusHistory, registerOrderStatusHistoryHook() {} };
+    if (name === './erpSync') return { registerErpSyncHooks() {}, queueOrderPush() {} };
+    if (name === '../reward/reward.service') return { registerRewardHooks() {}, applyRewardRedemption: async (payload) => ({ ...payload, rewardPoints: 0 }), recordRedemption: async () => {}, syncOrderRewards: async () => {} };
+    if (name === '../smsMarketing/smsMarketing.service') return { isSmsEventEnabled: async () => false, sendSmsToRecipients: async () => {}, sendTransactionalSms: async () => {} };
+    if (name === '../orderStatus/orderStatus.service') return { toOrderStatusKey: (v) => v, getActiveStatusOptions: async () => [], getActiveStatusKeys: async () => [] };
+    if (name === './order.constants') return require('../app/modules/order/order.constants');
+    if (name === './orderReports') return require('../app/modules/order/orderReports');
+    if (name === './orderAccess') return { MIN_OPEN_SEARCH_LENGTH: 2, scopeOrdersToUser: (q) => q };
+    if (name === './orderFilters') return { buildOrderListFilterConditions: () => ({}), hasProductFilter: () => false, metaText: () => '' };
+    if (name === '../customer/customerSync') return { ...require('../app/modules/customer/customerSync'), registerCustomerSyncHooks() {} };
       if (name === 'crypto' || name === 'sequelize') return require(name);
       return {};
     },

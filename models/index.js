@@ -201,10 +201,31 @@ db.comboOffer = require("../app/modules/comboOffer/comboOffer.model")(
   db.sequelize,
   DataTypes,
 );
+// Call center: agent_extensions, calls, call_notes, callbacks, auto_call_jobs, call_analysis, scoring_rules.
+Object.assign(
+  db,
+  require("../app/modules/callCenter/callCenter.model")(db.sequelize, DataTypes),
+);
 
 // =====================
 // Associations
 // =====================
+
+// Call center links to existing tables (order, customer, user) by foreign key.
+db.user.hasOne(db.AgentExtension, { foreignKey: "user_id", as: "agentExtension" });
+db.AgentExtension.belongsTo(db.user, { foreignKey: "user_id", as: "user" });
+db.order.hasMany(db.Call, { foreignKey: "order_id", as: "calls" });
+db.Call.belongsTo(db.order, { foreignKey: "order_id", as: "order" });
+db.customer.hasMany(db.Call, { foreignKey: "customer_id", as: "calls" });
+db.Call.belongsTo(db.customer, { foreignKey: "customer_id", as: "customer" });
+db.user.hasMany(db.Call, { foreignKey: "agent_user_id", as: "agentCalls" });
+db.Call.belongsTo(db.user, { foreignKey: "agent_user_id", as: "agent" });
+db.Call.hasMany(db.CallNote, { foreignKey: "call_id", as: "notes" });
+db.CallNote.belongsTo(db.Call, { foreignKey: "call_id", as: "call" });
+db.Call.hasOne(db.CallAnalysis, { foreignKey: "call_id", as: "analysis" });
+db.CallAnalysis.belongsTo(db.Call, { foreignKey: "call_id", as: "call" });
+db.order.hasOne(db.AutoCallJob, { foreignKey: "order_id", as: "autoCallJob" });
+db.AutoCallJob.belongsTo(db.order, { foreignKey: "order_id", as: "order" });
 
 db.user.hasMany(db.notification, { foreignKey: "userId", as: "notifications" });
 db.notification.belongsTo(db.user, { foreignKey: "userId", as: "user" });
